@@ -323,6 +323,168 @@ const Ledger = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Manual Entry Dialog */}
+      <Dialog open={showManualDialog} onOpenChange={setShowManualDialog}>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Manual Ledger Entry</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleManualSubmit} className="space-y-4">
+            {/* Entry Type */}
+            <div>
+              <Label htmlFor="entry_type">Entry Type</Label>
+              <select
+                id="entry_type"
+                value={manualEntry.entry_type}
+                onChange={(e) => setManualEntry({...manualEntry, entry_type: e.target.value})}
+                className="w-full mt-1 px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                required
+              >
+                <option value="purchase">Purchase</option>
+                <option value="sale">Sale</option>
+              </select>
+            </div>
+
+            {/* Basic Details */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="invoice_number">Invoice Number *</Label>
+                <Input
+                  id="invoice_number"
+                  value={manualEntry.invoice_number}
+                  onChange={(e) => setManualEntry({...manualEntry, invoice_number: e.target.value})}
+                  placeholder="INV-001"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="date">Date *</Label>
+                <Input
+                  id="date"
+                  type="date"
+                  value={manualEntry.date}
+                  onChange={(e) => setManualEntry({...manualEntry, date: e.target.value})}
+                  required
+                />
+              </div>
+            </div>
+
+            {/* Party Details */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="party_name">Party Name *</Label>
+                <Input
+                  id="party_name"
+                  value={manualEntry.party_name}
+                  onChange={(e) => setManualEntry({...manualEntry, party_name: e.target.value})}
+                  placeholder="Company Name"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="gstin">GSTIN</Label>
+                <Input
+                  id="gstin"
+                  value={manualEntry.gstin}
+                  onChange={(e) => setManualEntry({...manualEntry, gstin: e.target.value})}
+                  placeholder="22AAAAA0000A1Z5"
+                />
+              </div>
+            </div>
+
+            {/* Amount Details */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="amount">Base Amount *</Label>
+                <Input
+                  id="amount"
+                  type="number"
+                  step="0.01"
+                  value={manualEntry.amount}
+                  onChange={(e) => setManualEntry({...manualEntry, amount: e.target.value})}
+                  placeholder="10000"
+                  required
+                />
+              </div>
+              <div>
+                <Label htmlFor="cgst">CGST</Label>
+                <Input
+                  id="cgst"
+                  type="number"
+                  step="0.01"
+                  value={manualEntry.cgst}
+                  onChange={(e) => setManualEntry({...manualEntry, cgst: e.target.value})}
+                  placeholder="900"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="sgst">SGST</Label>
+                <Input
+                  id="sgst"
+                  type="number"
+                  step="0.01"
+                  value={manualEntry.sgst}
+                  onChange={(e) => setManualEntry({...manualEntry, sgst: e.target.value})}
+                  placeholder="900"
+                />
+              </div>
+              <div>
+                <Label htmlFor="igst">IGST</Label>
+                <Input
+                  id="igst"
+                  type="number"
+                  step="0.01"
+                  value={manualEntry.igst}
+                  onChange={(e) => setManualEntry({...manualEntry, igst: e.target.value})}
+                  placeholder="1800"
+                />
+              </div>
+            </div>
+
+            {/* Description */}
+            <div>
+              <Label htmlFor="description">Description</Label>
+              <textarea
+                id="description"
+                value={manualEntry.description}
+                onChange={(e) => setManualEntry({...manualEntry, description: e.target.value})}
+                placeholder="Additional notes..."
+                className="w-full mt-1 px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+                rows={3}
+              />
+            </div>
+
+            {/* Total Display */}
+            <div className="bg-slate-50 p-4 rounded-md">
+              <div className="flex justify-between items-center">
+                <span className="font-semibold text-slate-700">Total Amount:</span>
+                <span className="text-xl font-bold text-slate-900">
+                  ₹ {(
+                    parseFloat(manualEntry.amount || 0) +
+                    parseFloat(manualEntry.cgst || 0) +
+                    parseFloat(manualEntry.sgst || 0) +
+                    parseFloat(manualEntry.igst || 0)
+                  ).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 pt-4">
+              <Button type="submit" className="flex-1">
+                Add Entry
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setShowManualDialog(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
