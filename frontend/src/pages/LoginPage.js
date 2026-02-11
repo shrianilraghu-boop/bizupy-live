@@ -43,18 +43,42 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
+      console.log('Attempting login...', formData.username);
       const response = await axios.post(`${API}/auth/login`, formData, {
         withCredentials: true
       });
 
-      // Direct login after password verification
-      setUser(response.data.user);
-      toast.success('Login successful!');
-      navigate('/dashboard');
+      console.log('Login response:', response.data);
+
+      // Check if response has user data
+      if (response.data && response.data.user) {
+        // Direct login after password verification
+        setUser(response.data.user);
+        toast.success('Login successful!');
+        navigate('/dashboard');
+      } else {
+        console.error('No user data in response:', response.data);
+        setError('Login failed. Invalid response from server.');
+        toast.error('Login failed. Invalid response from server.');
+      }
     } catch (err) {
-      const errorMsg = typeof err.response?.data?.detail === 'string' 
-        ? err.response.data.detail 
-        : err.response?.data?.detail?.[0]?.msg || 'Login failed. Please try again.';
+      console.error('Login error:', err);
+      console.error('Error response:', err.response?.data);
+      
+      // Handle error detail properly (object or string)
+      let errorMsg = 'Login failed. Please try again.';
+      
+      if (err.response?.data?.detail) {
+        const detail = err.response.data.detail;
+        if (typeof detail === 'string') {
+          errorMsg = detail;
+        } else if (typeof detail === 'object') {
+          // Handle object detail
+          errorMsg = detail.message || detail[0]?.msg || 'Login failed. Please try again.';
+        } else if (Array.isArray(detail)) {
+          errorMsg = detail[0]?.msg || 'Login failed. Please try again.';
+        }
+      }
       
       // If email not verified error, show manual verification option
       if (errorMsg.includes('Email not verified')) {
