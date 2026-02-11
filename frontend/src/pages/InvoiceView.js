@@ -7,6 +7,8 @@ import { Button } from '../components/ui/button';
 import { api, useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 
+const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:3000';
+
 const InvoiceView = () => {
   const { invoiceId } = useParams();
   const navigate = useNavigate();
