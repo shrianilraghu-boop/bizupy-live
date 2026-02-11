@@ -160,7 +160,7 @@ const Settings = () => {
             <div className="mt-2 flex items-center gap-4">
               {user?.business_logo && (
                 <img 
-                  src={`${process.env.REACT_APP_BACKEND_URL}${user.business_logo}`}
+                  src={`${API_BASE}${user.business_logo}`}
                   alt="Business Logo" 
                   className="h-20 w-20 object-contain border border-slate-200 rounded"
                   onError={(e) => e.target.style.display = 'none'}
