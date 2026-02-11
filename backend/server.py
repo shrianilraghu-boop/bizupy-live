@@ -2535,7 +2535,36 @@ async def create_purchase_order_api(po: PurchaseOrderCreate, user: dict = Depend
 
 @api_router.post("/omc/purchase-orders/upload")
 async def upload_po_from_file_api(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
-    """Upload PO from file (PDF/Image) - AI extraction"""
+    """Upload PO from file (PDF/Image) - AI extraction with plan limits"""
+    
+    # Get username for superuser check
+    user_doc = await db.users.find_one({"user_id": user['user_id']}, {"_id": 0, "username": 1})
+    username = user_doc.get("username") if user_doc else None
+    
+    # Check upload limit based on plan
+    upload_check = await check_upload_limit(db, user['user_id'], username)
+    
+    if not upload_check["allowed"]:
+        if upload_check.get("reason") == "upgrade_required":
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "message": upload_check["message"],
+                    "plan_level": upload_check["plan_level"],
+                    "upgrade_required": True
+                }
+            )
+        else:
+            raise HTTPException(
+                status_code=429,
+                detail={
+                    "message": f"Daily upload limit ({upload_check['limit']}) reached. Please use manual entry or upgrade your plan.",
+                    "limit": upload_check["limit"],
+                    "used": upload_check.get("uploads_used", 0),
+                    "plan_level": upload_check["plan_level"]
+                }
+            )
+    
     allowed_types = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf']
     if file.content_type not in allowed_types:
         raise HTTPException(status_code=400, detail="Invalid file type")
