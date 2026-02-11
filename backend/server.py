@@ -4654,8 +4654,28 @@ async def bizbot_chat_api(
     """
     Chat with BizBot AI Assistant
     Supports text messages and image uploads
+    Only available for Business plan users
     """
     try:
+        # Check BizBot access - only Business plan and superusers
+        from subscription_module import get_plan_features
+        
+        user_doc = await db.users.find_one({"user_id": user['user_id']}, {"_id": 0, "username": 1})
+        username = user_doc.get("username") if user_doc else None
+        
+        features = await get_plan_features(db, user['user_id'], username)
+        
+        if not features.get("features", {}).get("bizbot_access", False):
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "message": "BizBot AI is available only for Business plan users. Please upgrade to access this feature.",
+                    "plan_level": features.get("plan_level", 0),
+                    "feature": "bizbot_access",
+                    "upgrade_required": True
+                }
+            )
+        
         # Process uploaded images
         images = []
         for file in files:
