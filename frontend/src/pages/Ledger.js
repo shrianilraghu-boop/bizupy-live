@@ -1,16 +1,34 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Download, FileSpreadsheet, Upload, FileText } from 'lucide-react';
+import { Download, FileSpreadsheet, Upload, FileText, Plus, X } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { api } from '../contexts/AuthContext';
 import { toast } from 'sonner';
+import UpgradeModal from '../components/UpgradeModal';
 
 const Ledger = () => {
   const [ledger, setLedger] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showUploadDialog, setShowUploadDialog] = useState(false);
+  const [showManualDialog, setShowManualDialog] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [upgradeFeature, setUpgradeFeature] = useState('bill_upload');
+  const [manualEntry, setManualEntry] = useState({
+    entry_type: 'purchase',
+    invoice_number: '',
+    date: new Date().toISOString().split('T')[0],
+    party_name: '',
+    gstin: '',
+    amount: '',
+    cgst: '',
+    sgst: '',
+    igst: '',
+    description: ''
+  });
 
   useEffect(() => {
     fetchLedger();
@@ -61,12 +79,72 @@ const Ledger = () => {
       setShowUploadDialog(false);
       fetchLedger(); // Refresh ledger after bill upload
     } catch (error) {
-      const errorMsg = error.response?.data?.detail || 'Failed to upload bill';
-      toast.error(errorMsg);
+      // Handle upgrade required errors properly
+      if (error.response?.status === 403 || error.response?.status === 429) {
+        const errorDetail = error.response?.data?.detail;
+        
+        // Check if detail is an object (from our backend)
+        if (typeof errorDetail === 'object' && errorDetail !== null) {
+          const message = errorDetail.message || 'Upgrade required';
+          toast.error(message, { duration: 4000 });
+          
+          // Show upgrade modal if upgrade required
+          if (errorDetail.upgrade_required) {
+            setShowUploadDialog(false);
+            setUpgradeFeature('bill_upload');
+            setShowUpgradeModal(true);
+          }
+        } else {
+          // Fallback for string error messages
+          toast.error(errorDetail || 'Upload limit reached');
+        }
+      } else {
+        const errorMsg = error.response?.data?.detail || 'Failed to upload bill';
+        toast.error(typeof errorMsg === 'string' ? errorMsg : 'Failed to upload bill');
+      }
     } finally {
       setUploading(false);
     }
   }, []);
+
+  const handleManualSubmit = async (e) => {
+    e.preventDefault();
+    
+    try {
+      // Create a manual ledger entry
+      const entryData = {
+        ...manualEntry,
+        amount: parseFloat(manualEntry.amount) || 0,
+        cgst: parseFloat(manualEntry.cgst) || 0,
+        sgst: parseFloat(manualEntry.sgst) || 0,
+        igst: parseFloat(manualEntry.igst) || 0,
+        total_amount: parseFloat(manualEntry.amount) + 
+                     parseFloat(manualEntry.cgst || 0) + 
+                     parseFloat(manualEntry.sgst || 0) + 
+                     parseFloat(manualEntry.igst || 0)
+      };
+
+      await api.post('/ledger/manual-entry', entryData);
+      toast.success('Ledger entry added successfully!');
+      setShowManualDialog(false);
+      setManualEntry({
+        entry_type: 'purchase',
+        invoice_number: '',
+        date: new Date().toISOString().split('T')[0],
+        party_name: '',
+        gstin: '',
+        amount: '',
+        cgst: '',
+        sgst: '',
+        igst: '',
+        description: ''
+      });
+      fetchLedger();
+    } catch (error) {
+      const errorMsg = error.response?.data?.detail || 'Failed to add entry';
+      toast.error(typeof errorMsg === 'string' ? errorMsg : 'Failed to add entry');
+    }
+  };
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
