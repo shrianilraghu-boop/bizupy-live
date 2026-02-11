@@ -4,6 +4,7 @@ import { Package, Upload, FileText, Truck, CreditCard, CheckCircle, Clock, Alert
 import { Button } from '../components/ui/button';
 import { api } from '../contexts/AuthContext';
 import { toast } from 'sonner';
+import UpgradeModal from '../components/UpgradeModal';
 
 const OMC = () => {
   const navigate = useNavigate();
@@ -17,6 +18,8 @@ const OMC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [showDateFilter, setShowDateFilter] = useState(false);
   const [dateRange, setDateRange] = useState({ from: '', to: '' });
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [upgradeFeature, setUpgradeFeature] = useState('po_upload');
   
   // New state for GRN and IVR features
   const [showGRNDialog, setShowGRNDialog] = useState(false);
