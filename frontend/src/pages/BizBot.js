@@ -109,13 +109,39 @@ const BizBot = () => {
         toast.success('Task completed successfully!');
       }
     } catch (error) {
-      toast.error('Failed to send message');
-      const errorMessage = {
-        role: 'assistant',
-        content: '❌ Sorry, I encountered an error processing your request. Please try again.',
-        timestamp: new Date().toISOString()
-      };
-      setMessages(prev => [...prev, errorMessage]);
+      // Handle access denied (403)
+      if (error.response?.status === 403) {
+        const errorDetail = error.response?.data?.detail;
+        
+        if (typeof errorDetail === 'object' && errorDetail !== null) {
+          const message = errorDetail.message || 'BizBot access requires Business plan';
+          toast.error(message, { duration: 5000 });
+          
+          if (errorDetail.upgrade_required) {
+            setAccessDenied(true);
+            setShowUpgradeModal(true);
+          }
+        } else {
+          toast.error('BizBot access requires Business plan');
+          setAccessDenied(true);
+          setShowUpgradeModal(true);
+        }
+        
+        const errorMessage = {
+          role: 'assistant',
+          content: '🔒 BizBot AI Assistant is available only for Business plan users. Please upgrade to access this feature.',
+          timestamp: new Date().toISOString()
+        };
+        setMessages(prev => [...prev, errorMessage]);
+      } else {
+        toast.error('Failed to send message');
+        const errorMessage = {
+          role: 'assistant',
+          content: '❌ Sorry, I encountered an error processing your request. Please try again.',
+          timestamp: new Date().toISOString()
+        };
+        setMessages(prev => [...prev, errorMessage]);
+      }
     } finally {
       setLoading(false);
     }
