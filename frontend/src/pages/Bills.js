@@ -7,6 +7,7 @@ import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { api } from '../contexts/AuthContext';
 import { toast } from 'sonner';
+import UpgradeModal from '../components/UpgradeModal';
 
 const Bills = () => {
   const [bills, setBills] = useState([]);
@@ -15,6 +16,8 @@ const Bills = () => {
   const [selectedBill, setSelectedBill] = useState(null);
   const [editMode, setEditMode] = useState(false);
   const [editData, setEditData] = useState(null);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [upgradeFeature, setUpgradeFeature] = useState('bill_upload');
 
   useEffect(() => {
     fetchBills();
@@ -46,8 +49,28 @@ const Bills = () => {
       toast.success('Bill uploaded and processed successfully!');
       setBills([response.data, ...bills]);
     } catch (error) {
-      const errorMsg = error.response?.data?.detail || 'Failed to upload bill';
-      toast.error(errorMsg);
+      // Handle upgrade required errors
+      if (error.response?.status === 403 || error.response?.status === 429) {
+        const errorDetail = error.response?.data?.detail;
+        
+        // Check if detail is an object (from our backend)
+        if (typeof errorDetail === 'object' && errorDetail !== null) {
+          const message = errorDetail.message || 'Upgrade required';
+          toast.error(message, { duration: 4000 });
+          
+          // Show upgrade modal if upgrade required
+          if (errorDetail.upgrade_required) {
+            setUpgradeFeature('bill_upload');
+            setShowUpgradeModal(true);
+          }
+        } else {
+          // Fallback for string error messages
+          toast.error(errorDetail || 'Upload limit reached');
+        }
+      } else {
+        const errorMsg = error.response?.data?.detail || 'Failed to upload bill';
+        toast.error(typeof errorMsg === 'string' ? errorMsg : 'Failed to upload bill');
+      }
     } finally {
       setUploading(false);
     }
