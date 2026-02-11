@@ -291,7 +291,7 @@ const InvoiceView = () => {
             <div className="flex items-start gap-4">
               {user?.business_logo && (
                 <img 
-                  src={`${process.env.REACT_APP_BACKEND_URL}${user.business_logo}`}
+                  src={`${API_BASE}${user.business_logo}`}
                   alt="Business Logo" 
                   className="h-16 w-16 object-contain"
                   onError={(e) => e.target.style.display = 'none'}
