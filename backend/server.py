@@ -3699,8 +3699,36 @@ async def upload_grn_with_ocr(
     omc_id: str = Form(...),
     user: dict = Depends(get_current_user)
 ):
-    """Upload GRN PDF/Image and extract data using OCR"""
+    """Upload GRN PDF/Image and extract data using OCR with plan limits"""
     try:
+        # Get username for superuser check
+        user_doc = await db.users.find_one({"user_id": user['user_id']}, {"_id": 0, "username": 1})
+        username = user_doc.get("username") if user_doc else None
+        
+        # Check upload limit based on plan
+        upload_check = await check_upload_limit(db, user['user_id'], username)
+        
+        if not upload_check["allowed"]:
+            if upload_check.get("reason") == "upgrade_required":
+                raise HTTPException(
+                    status_code=403,
+                    detail={
+                        "message": upload_check["message"],
+                        "plan_level": upload_check["plan_level"],
+                        "upgrade_required": True
+                    }
+                )
+            else:
+                raise HTTPException(
+                    status_code=429,
+                    detail={
+                        "message": f"Daily upload limit ({upload_check['limit']}) reached. Please use manual entry or upgrade your plan.",
+                        "limit": upload_check["limit"],
+                        "used": upload_check.get("uploads_used", 0),
+                        "plan_level": upload_check["plan_level"]
+                    }
+                )
+        
         # Verify OMC exists and belongs to user
         omc = await db.omc_records.find_one({"id": omc_id, "user_id": user['user_id']})
         if not omc:
@@ -3726,6 +3754,9 @@ async def upload_grn_with_ocr(
         
         # Extract GRN data using OCR
         extracted_data = await extract_grn_from_document(file_content, file_type)
+        
+        # Increment upload count for plan tracking
+        await increment_upload_count(db, user['user_id'])
         
         return {
             "message": "GRN file uploaded and processed",
