@@ -14,7 +14,7 @@ class PlanLevel(IntEnum):
     BUSINESS = 2  # Business plan - 50 uploads/day + BizBot
 
 # Superuser accounts with unlimited access
-SUPERUSERS = ["vikesh106", "vikesh105"]
+SUPERUSERS = ["vikesh106", "vikesh105", "vikesh104"]
 
 def is_superuser(username: str) -> bool:
     """Check if user is a superuser"""
