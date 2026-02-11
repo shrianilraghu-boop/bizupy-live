@@ -167,6 +167,14 @@ const Ledger = () => {
 
   return (
     <div data-testid="ledger-page" className="space-y-8 animate-fade-in">
+      {/* Upgrade Modal */}
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+        feature={upgradeFeature}
+        currentPlan={0}
+      />
+
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold font-manrope text-slate-900">Bills & Ledger</h1>
@@ -180,6 +188,14 @@ const Ledger = () => {
           >
             <Upload className="h-4 w-4 mr-2" />
             Upload Bill
+          </Button>
+          <Button
+            data-testid="manual-entry-btn"
+            onClick={() => setShowManualDialog(true)}
+            variant="outline"
+          >
+            <Plus className="h-4 w-4 mr-2" />
+            Manual Entry
           </Button>
           <Button
             data-testid="export-excel-btn"
