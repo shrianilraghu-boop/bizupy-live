@@ -2573,6 +2573,51 @@ async def get_purchase_order_api(po_id: str, user: dict = Depends(get_current_us
         raise HTTPException(status_code=404, detail="PO not found")
     return PurchaseOrderResponse(**po)
 
+@api_router.put("/omc/purchase-orders/{po_id}", response_model=PurchaseOrderResponse)
+async def update_purchase_order_api(po_id: str, po_update: PurchaseOrderCreate, user: dict = Depends(get_current_user)):
+    """Update a Purchase Order"""
+    # Check if PO exists and belongs to user
+    existing_po = await db.purchase_orders.find_one({"id": po_id, "user_id": user['user_id']}, {"_id": 0})
+    if not existing_po:
+        raise HTTPException(status_code=404, detail="PO not found")
+    
+    try:
+        # Calculate new total from items
+        items = po_update.items if hasattr(po_update, 'items') and po_update.items else []
+        total_amount = calculate_total_from_items(items)
+        
+        # Prepare update data
+        update_data = po_update.model_dump(exclude_unset=True)
+        update_data['total_amount'] = total_amount
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+        
+        # Update PO
+        await db.purchase_orders.update_one(
+            {"id": po_id, "user_id": user['user_id']},
+            {"$set": update_data}
+        )
+        
+        # Update associated OMC record total if exists
+        omc = await db.omc_records.find_one({"po_id": po_id, "user_id": user['user_id']}, {"_id": 0})
+        if omc:
+            outstanding = total_amount - omc.get('paid_amount', 0)
+            await db.omc_records.update_one(
+                {"id": omc['id']},
+                {"$set": {
+                    "total_amount": total_amount,
+                    "outstanding_amount": outstanding,
+                    "updated_at": datetime.now(timezone.utc).isoformat()
+                }}
+            )
+        
+        # Return updated PO
+        updated_po = await db.purchase_orders.find_one({"id": po_id}, {"_id": 0})
+        return PurchaseOrderResponse(**updated_po)
+    
+    except Exception as e:
+        logger.error(f"Error updating PO: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 @api_router.delete("/omc/purchase-orders/{po_id}")
 async def delete_purchase_order_api(po_id: str, user: dict = Depends(get_current_user)):
     """Delete a Purchase Order and associated OMC record"""
