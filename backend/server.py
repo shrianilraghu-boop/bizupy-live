@@ -3225,7 +3225,36 @@ async def get_lr_api(lr_id: str, user: dict = Depends(get_current_user)):
 # LR Extraction endpoint
 @api_router.post("/omc/lr/extract")
 async def extract_lr_from_file(file: UploadFile = File(...), user: dict = Depends(get_current_user)):
-    """Extract LR details from uploaded file"""
+    """Extract LR details from uploaded file with plan limits"""
+    
+    # Get username for superuser check
+    user_doc = await db.users.find_one({"user_id": user['user_id']}, {"_id": 0, "username": 1})
+    username = user_doc.get("username") if user_doc else None
+    
+    # Check upload limit based on plan
+    upload_check = await check_upload_limit(db, user['user_id'], username)
+    
+    if not upload_check["allowed"]:
+        if upload_check.get("reason") == "upgrade_required":
+            raise HTTPException(
+                status_code=403,
+                detail={
+                    "message": upload_check["message"],
+                    "plan_level": upload_check["plan_level"],
+                    "upgrade_required": True
+                }
+            )
+        else:
+            raise HTTPException(
+                status_code=429,
+                detail={
+                    "message": f"Daily upload limit ({upload_check['limit']}) reached. Please use manual entry or upgrade your plan.",
+                    "limit": upload_check["limit"],
+                    "used": upload_check.get("uploads_used", 0),
+                    "plan_level": upload_check["plan_level"]
+                }
+            )
+    
     allowed_types = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf']
     if file.content_type not in allowed_types:
         raise HTTPException(status_code=400, detail="Invalid file type")
@@ -3271,6 +3300,9 @@ async def extract_lr_from_file(file: UploadFile = File(...), user: dict = Depend
         )
         
         response = await chat.send_message(user_message)
+        
+        # Increment upload count for plan tracking
+        await increment_upload_count(db, user['user_id'])
         
         # Parse JSON response
         response_text = response.strip()
