@@ -3,7 +3,8 @@ import { useParams } from 'react-router-dom';
 import { Package, CheckCircle, Truck, CreditCard, FileText } from 'lucide-react';
 import axios from 'axios';
 
-const API = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8001';
+const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:3000';
+const API = `${API_BASE}/api`;
 
 const PublicOrderView = () => {
   const { orderId } = useParams();
