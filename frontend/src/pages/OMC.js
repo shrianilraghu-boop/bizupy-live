@@ -275,7 +275,12 @@ const OMC = () => {
 
       {/* Upload PO Modal */}
       {showPOUpload && (
-        <POUploadModal onClose={() => setShowPOUpload(false)} onSuccess={() => { setShowPOUpload(false); fetchOMCs(); fetchStats(); }} />
+        <POUploadModal 
+          onClose={() => setShowPOUpload(false)} 
+          onSuccess={() => { setShowPOUpload(false); fetchOMCs(); fetchStats(); }}
+          setShowUpgradeModal={setShowUpgradeModal}
+          setUpgradeFeature={setUpgradeFeature}
+        />
       )}
 
       {/* Manual PO Modal */}
