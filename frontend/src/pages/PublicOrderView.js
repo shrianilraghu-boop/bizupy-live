@@ -18,7 +18,7 @@ const PublicOrderView = () => {
 
   const fetchOrder = async () => {
     try {
-      const response = await axios.get(`${API}/api/omc/public/${orderId}`);
+      const response = await axios.get(`${API}/omc/public/${orderId}`);
       setOrder(response.data);
     } catch (err) {
       setError('Order not found');
