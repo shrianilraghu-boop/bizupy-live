@@ -238,6 +238,14 @@ const BizBot = () => {
 
   return (
     <div className="h-[calc(100vh-8rem)] flex flex-col bg-slate-50">
+      {/* Upgrade Modal */}
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+        feature="bizbot_access"
+        currentPlan={0}
+      />
+
       {/* Header */}
       <div className="bg-white border-b border-slate-200 p-3 md:p-4">
         <div className="flex items-center justify-between">
