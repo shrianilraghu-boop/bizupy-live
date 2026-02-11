@@ -812,6 +812,38 @@ async def get_me(user: dict = Depends(get_current_user)):
     """Get current user info"""
     return UserResponse(**user)
 
+@api_router.get("/auth/plan-status")
+async def get_plan_status(user: dict = Depends(get_current_user)):
+    """Get user's current plan and upload limits"""
+    from subscription_module import check_upload_limit, get_plan_features, PLAN_CONFIGS
+    
+    username = user.get('username')
+    user_id = user.get('user_id')
+    plan_level = user.get('plan_level', 0)
+    
+    # Get upload limit status
+    upload_status = await check_upload_limit(db, user_id, username)
+    
+    # Get plan features
+    features = await get_plan_features(db, user_id, username)
+    
+    # Get plan config
+    plan_config = PLAN_CONFIGS.get(plan_level, PLAN_CONFIGS[0])
+    
+    return {
+        "plan_level": plan_level,
+        "plan_name": plan_config["name"],
+        "price": plan_config["price"],
+        "uploads": {
+            "limit": upload_status.get("limit", 0),
+            "used": upload_status.get("uploads_used", 0),
+            "remaining": upload_status.get("remaining", 0),
+            "allowed": upload_status.get("allowed", False)
+        },
+        "features": features.get("features", {}),
+        "is_superuser": user.get("is_superuser", False)
+    }
+
 @api_router.post("/auth/logout")
 async def logout(
     response: Response,
