@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { X, Crown, Check, Zap } from 'lucide-react';
+import { X, Crown, Check, Zap, Loader } from 'lucide-react';
 import { Button } from './ui/button';
+import { api } from '../contexts/AuthContext';
+import { toast } from 'sonner';
 
 const UpgradeModal = ({ isOpen, onClose, feature, currentPlan = 0 }) => {
   const navigate = useNavigate();
+  const [processing, setProcessing] = useState(false);
 
   if (!isOpen) return null;
 
@@ -54,10 +57,82 @@ const UpgradeModal = ({ isOpen, onClose, feature, currentPlan = 0 }) => {
     return featureNames[feature] || 'This Premium Feature';
   };
 
-  const handleUpgrade = (planLevel) => {
-    // Close modal and navigate to Settings page where payment is handled
-    onClose();
-    navigate('/settings', { state: { showUpgrade: true, selectedPlan: planLevel } });
+  const handleUpgrade = async (planLevel) => {
+    setProcessing(true);
+    
+    try {
+      // Create Razorpay order
+      const orderResponse = await api.post('/subscription/create-order', {
+        plan_level: planLevel,
+        billing_cycle: 'monthly'
+      });
+
+      const plan = plans.find(p => p.level === planLevel);
+      
+      // Initialize Razorpay checkout
+      const options = {
+        key: orderResponse.data.key_id,
+        amount: orderResponse.data.amount,
+        currency: orderResponse.data.currency,
+        order_id: orderResponse.data.order_id,
+        name: 'Bizupy',
+        description: `Upgrade to ${plan.name}`,
+        image: '/logo.png', // Add your logo
+        handler: async (response) => {
+          try {
+            // Verify payment
+            const formData = new URLSearchParams();
+            formData.append('razorpay_payment_id', response.razorpay_payment_id);
+            formData.append('razorpay_order_id', response.razorpay_order_id);
+            formData.append('razorpay_signature', response.razorpay_signature);
+            formData.append('plan_level', planLevel);
+
+            const verifyResponse = await api.post('/subscription/verify-payment', formData, {
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+            });
+
+            toast.success('🎉 Plan upgraded successfully! Refreshing...', { duration: 3000 });
+            
+            // Close modal and reload page to refresh user data
+            onClose();
+            setTimeout(() => {
+              window.location.reload();
+            }, 1500);
+          } catch (error) {
+            console.error('Payment verification failed:', error);
+            toast.error('Payment verification failed. Please contact support.');
+          }
+        },
+        prefill: {
+          name: '',
+          email: '',
+          contact: ''
+        },
+        notes: {
+          plan_level: planLevel,
+          plan_name: plan.name
+        },
+        theme: {
+          color: '#3b82f6'
+        },
+        modal: {
+          ondismiss: () => {
+            setProcessing(false);
+            toast.info('Payment cancelled');
+          }
+        }
+      };
+
+      const razorpay = new window.Razorpay(options);
+      razorpay.open();
+      setProcessing(false);
+    } catch (error) {
+      console.error('Error creating order:', error);
+      const errorMsg = error.response?.data?.detail;
+      const message = typeof errorMsg === 'object' ? errorMsg.message : errorMsg;
+      toast.error(message || 'Failed to initiate payment. Please try again.');
+      setProcessing(false);
+    }
   };
 
   return (
@@ -67,7 +142,8 @@ const UpgradeModal = ({ isOpen, onClose, feature, currentPlan = 0 }) => {
         <div className="sticky top-0 bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-6 rounded-t-2xl">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 hover:bg-white/20 rounded-full transition"
+            disabled={processing}
+            className="absolute top-4 right-4 p-2 hover:bg-white/20 rounded-full transition disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -131,9 +207,17 @@ const UpgradeModal = ({ isOpen, onClose, feature, currentPlan = 0 }) => {
               {/* CTA Button */}
               <Button
                 onClick={() => handleUpgrade(plan.level)}
-                className={`w-full bg-gradient-to-r ${plan.color} text-white py-3 rounded-lg font-semibold hover:shadow-lg transition-all transform hover:scale-105`}
+                disabled={processing}
+                className={`w-full bg-gradient-to-r ${plan.color} text-white py-3 rounded-lg font-semibold hover:shadow-lg transition-all transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed`}
               >
-                Upgrade to {plan.name}
+                {processing ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <Loader className="w-4 h-4 animate-spin" />
+                    Processing...
+                  </span>
+                ) : (
+                  `Upgrade to ${plan.name}`
+                )}
               </Button>
 
               {/* Note */}
