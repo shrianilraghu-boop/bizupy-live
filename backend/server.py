@@ -1278,6 +1278,53 @@ async def export_ledger(
     
     return {"message": "CSV export not implemented yet"}
 
+# ==================== LEDGER MANUAL ENTRY ====================
+
+@api_router.post("/ledger/manual-entry")
+async def add_manual_ledger_entry(
+    entry_data: dict,
+    user: dict = Depends(get_current_user)
+):
+    """Add manual ledger entry (purchase or sale)"""
+    try:
+        # Create a bill entry for ledger tracking
+        bill_data = {
+            "id": str(uuid.uuid4()),
+            "user_id": user['user_id'],
+            "upload_date": entry_data.get('date', datetime.now(timezone.utc).isoformat()),
+            "file_path": None,  # Manual entry, no file
+            "entry_type": entry_data.get('entry_type', 'purchase'),
+            "manual_entry": True,
+            "extracted_data": {
+                "invoice_number": entry_data.get('invoice_number'),
+                "invoice_date": entry_data.get('date'),
+                "buyer_name": entry_data.get('party_name') if entry_data.get('entry_type') == 'sale' else user.get('name'),
+                "seller_name": entry_data.get('party_name') if entry_data.get('entry_type') == 'purchase' else user.get('name'),
+                "buyer_gstin": entry_data.get('gstin') if entry_data.get('entry_type') == 'sale' else user.get('gstin'),
+                "seller_gstin": entry_data.get('gstin') if entry_data.get('entry_type') == 'purchase' else user.get('gstin'),
+                "subtotal": entry_data.get('amount', 0),
+                "cgst": entry_data.get('cgst', 0),
+                "sgst": entry_data.get('sgst', 0),
+                "igst": entry_data.get('igst', 0),
+                "total_amount": entry_data.get('total_amount', 0),
+                "description": entry_data.get('description', ''),
+                "products": []
+            },
+            "confidence_score": 1.0,  # Manual entry is 100% confident
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.bills.insert_one(bill_data)
+        
+        return {
+            "message": "Manual ledger entry added successfully",
+            "entry_id": bill_data['id'],
+            "entry_type": entry_data.get('entry_type')
+        }
+    except Exception as e:
+        logger.error(f"Error adding manual ledger entry: {str(e)}")
+        raise HTTPException(status_code=500, detail=str(e))
+
 # ==================== CUSTOMERS ====================
 
 @api_router.post("/customers", response_model=CustomerResponse)
