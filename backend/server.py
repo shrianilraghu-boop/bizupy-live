@@ -105,6 +105,7 @@ class SignupRequest(BaseModel):
     email: EmailStr
     password: str
     name: str
+    plan_level: Optional[int] = 0  # Default to Standard plan
 
 class VerifyEmailRequest(BaseModel):
     email: EmailStr
