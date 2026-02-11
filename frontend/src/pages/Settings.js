@@ -8,6 +8,8 @@ import { toast } from 'sonner';
 import { api } from '../contexts/AuthContext';
 import { Crown, Check } from 'lucide-react';
 
+const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:3000';
+
 const Settings = () => {
   const { user, setUser } = useAuth();
   const [formData, setFormData] = useState({
