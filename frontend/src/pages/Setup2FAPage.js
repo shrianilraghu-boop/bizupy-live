@@ -10,8 +10,8 @@ import { toast } from 'sonner';
 import axios from 'axios';
 import { Loader2, Shield, Smartphone, Copy, Check } from 'lucide-react';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+const API_BASE = process.env.REACT_APP_BACKEND_URL || 'http://localhost:3000';
+const API = `${API_BASE}/api`;
 
 export default function Setup2FAPage() {
   const navigate = useNavigate();
