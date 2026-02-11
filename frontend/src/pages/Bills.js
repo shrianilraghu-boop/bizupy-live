@@ -127,6 +127,14 @@ const Bills = () => {
 
   return (
     <div data-testid="bills-page" className="space-y-4 md:space-y-8 animate-fade-in">
+      {/* Upgrade Modal */}
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+        feature={upgradeFeature}
+        currentPlan={0}
+      />
+
       {/* Header */}
       <div>
         <h1 className="text-2xl md:text-3xl font-bold font-manrope text-slate-900">Bills</h1>
