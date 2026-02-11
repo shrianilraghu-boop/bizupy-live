@@ -3,6 +3,7 @@ import { Send, Upload, Bot, Trash2, Loader, CheckCircle, AlertCircle, Image as I
 import { Button } from '../components/ui/button';
 import { api } from '../contexts/AuthContext';
 import { toast } from 'sonner';
+import UpgradeModal from '../components/UpgradeModal';
 
 const BizBot = () => {
   const [messages, setMessages] = useState([]);
@@ -10,6 +11,8 @@ const BizBot = () => {
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(true);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
 
