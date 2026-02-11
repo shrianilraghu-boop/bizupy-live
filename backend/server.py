@@ -2625,6 +2625,9 @@ async def upload_po_from_file_api(file: UploadFile = File(...), user: dict = Dep
         }
         await db.omc_records.insert_one(omc_data)
         
+        # Increment upload count for plan tracking
+        await increment_upload_count(db, user['user_id'])
+        
         return {
             "message": "PO uploaded and extracted",
             "po_id": po_data['id'],
