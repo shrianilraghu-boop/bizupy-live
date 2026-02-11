@@ -758,7 +758,7 @@ const handleRevertStage = async (omcId, onRefresh) => {
 };
 
 // PO Upload Modal Component (unchanged)
-const POUploadModal = ({ onClose, onSuccess }) => {
+const POUploadModal = ({ onClose, onSuccess, setShowUpgradeModal, setUpgradeFeature }) => {
   const [uploading, setUploading] = useState(false);
   const [file, setFile] = useState(null);
   const [extractedData, setExtractedData] = useState(null);
@@ -793,8 +793,26 @@ const POUploadModal = ({ onClose, onSuccess }) => {
         toast.success(`PO extracted successfully with ${confidencePercent}% confidence!`);
       }
     } catch (error) {
-      const errorMsg = error.response?.data?.detail || 'Failed to upload PO';
-      toast.error(errorMsg);
+      // Handle upgrade required errors
+      if (error.response?.status === 403 || error.response?.status === 429) {
+        const errorDetail = error.response?.data?.detail;
+        
+        if (typeof errorDetail === 'object' && errorDetail !== null) {
+          const message = errorDetail.message || 'Upgrade required';
+          toast.error(message, { duration: 4000 });
+          
+          if (errorDetail.upgrade_required) {
+            onClose(); // Close upload modal
+            setUpgradeFeature('po_upload');
+            setShowUpgradeModal(true); // Show upgrade modal
+          }
+        } else {
+          toast.error(errorDetail || 'Upload limit reached');
+        }
+      } else {
+        const errorMsg = error.response?.data?.detail || 'Failed to upload PO';
+        toast.error(typeof errorMsg === 'string' ? errorMsg : 'Failed to upload PO');
+      }
       setUploading(false);
     } finally {
       setUploading(false);
