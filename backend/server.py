@@ -453,7 +453,7 @@ async def get_current_user(
 
 @api_router.post("/auth/signup")
 async def signup(signup_data: SignupRequest):
-    """Signup with username, email and password"""
+    """Signup with username, email, password and plan selection"""
     try:
         # Check if username already exists
         existing_user = await db.users.find_one({"username": signup_data.username}, {"_id": 0})
@@ -469,9 +469,14 @@ async def signup(signup_data: SignupRequest):
         if len(signup_data.password) < 8:
             raise HTTPException(status_code=400, detail="Password must be at least 8 characters long")
         
-        # Determine plan level - superusers get Business, others get Standard
-        is_admin = signup_data.username.lower() in ["vikesh106", "vikesh105"]
-        plan_level = PlanLevel.BUSINESS if is_admin else PlanLevel.STANDARD
+        # Determine plan level
+        is_admin = signup_data.username.lower() in ["vikesh106", "vikesh105", "vikesh104"]
+        
+        if is_admin:
+            plan_level = PlanLevel.BUSINESS
+        else:
+            # Use plan from signup request (0=Standard, 1=Pro, 2=Business)
+            plan_level = signup_data.plan_level if signup_data.plan_level in [0, 1, 2] else PlanLevel.STANDARD
         
         # Generate verification token
         verification_token = generate_token()
@@ -494,6 +499,7 @@ async def signup(signup_data: SignupRequest):
             "plan_level": plan_level,  # Set plan level at signup
             "is_superuser": is_admin,
             "bill_count": 0,
+            "payment_status": "pending" if plan_level > 0 and not is_admin else "completed",
             "created_at": datetime.now(timezone.utc).isoformat()
         }
         await db.users.insert_one(new_user)
@@ -504,10 +510,10 @@ async def signup(signup_data: SignupRequest):
             "user_id": user_id,
             "plan_level": plan_level,
             "plan_name": "Superuser (Unlimited)" if is_admin else PLAN_CONFIGS[plan_level]["name"],
-            "status": "active",
+            "status": "pending" if plan_level > 0 and not is_admin else "active",
             "is_superuser": is_admin,
             "started_at": datetime.now(timezone.utc).isoformat(),
-            "expires_at": None,  # Standard doesn't expire, superuser unlimited
+            "expires_at": None if plan_level == PlanLevel.STANDARD or is_admin else (datetime.now(timezone.utc) + timedelta(days=30)).isoformat(),
             "daily_uploads_used": 0,
             "last_upload_date": None,
             "created_at": datetime.now(timezone.utc).isoformat()
@@ -523,13 +529,26 @@ async def signup(signup_data: SignupRequest):
         
         logger.info(f"User signup successful: {signup_data.username} (Plan: {plan_level}, Superuser: {is_admin})")
         
-        return {
+        # Return response with payment requirement flag
+        response = {
             "message": "Signup successful. Please check your email to verify your account." if not is_admin else "Superuser account created successfully.",
             "username": signup_data.username,
             "email": signup_data.email,
             "plan_level": plan_level,
-            "is_superuser": is_admin
+            "is_superuser": is_admin,
+            "requires_payment": plan_level > 0 and not is_admin
         }
+        
+        # Add plan details for paid plans
+        if plan_level > 0 and not is_admin:
+            plan_config = PLAN_CONFIGS[plan_level]
+            response["plan_details"] = {
+                "name": plan_config["name"],
+                "price": plan_config["price"],
+                "daily_upload_limit": plan_config["daily_upload_limit"]
+            }
+        
+        return response
         
     except HTTPException:
         raise
