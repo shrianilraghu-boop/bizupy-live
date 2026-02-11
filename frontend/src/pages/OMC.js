@@ -758,6 +758,9 @@ const handleRevertStage = async (omcId, onRefresh) => {
 const POUploadModal = ({ onClose, onSuccess }) => {
   const [uploading, setUploading] = useState(false);
   const [file, setFile] = useState(null);
+  const [extractedData, setExtractedData] = useState(null);
+  const [poData, setPoData] = useState(null);
+  const [editing, setEditing] = useState(false);
 
   const handleUpload = async (e) => {
     e.preventDefault();
@@ -771,15 +774,216 @@ const POUploadModal = ({ onClose, onSuccess }) => {
       const response = await api.post('/omc/purchase-orders/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
-      toast.success(`PO uploaded! ${response.data.needs_review ? 'Please review extracted data.' : ''}`);
-      onSuccess();
+      
+      // Fetch the created PO to show extracted data
+      const poResponse = await api.get(`/omc/purchase-orders/${response.data.po_id}`);
+      setPoData(poResponse.data);
+      setExtractedData(poResponse.data);
+      
+      const confidence = response.data.confidence || 0;
+      const confidencePercent = (confidence * 100).toFixed(0);
+      
+      if (response.data.needs_review) {
+        toast.success(`PO extracted with ${confidencePercent}% confidence. Please review the data below.`, { duration: 5000 });
+        setEditing(true);
+      } else {
+        toast.success(`PO extracted successfully with ${confidencePercent}% confidence!`);
+      }
     } catch (error) {
-      toast.error('Failed to upload PO');
+      const errorMsg = error.response?.data?.detail || 'Failed to upload PO';
+      toast.error(errorMsg);
+      setUploading(false);
     } finally {
       setUploading(false);
     }
   };
 
+  const handleSaveEdits = async () => {
+    try {
+      await api.put(`/omc/purchase-orders/${poData.id}`, poData);
+      toast.success('PO updated successfully!');
+      onSuccess();
+    } catch (error) {
+      toast.error('Failed to update PO');
+    }
+  };
+
+  const updatePoField = (field, value) => {
+    setPoData({ ...poData, [field]: value });
+  };
+
+  const updateItem = (index, field, value) => {
+    const items = [...poData.items];
+    items[index][field] = value;
+    if (field === 'quantity' || field === 'rate') {
+      items[index].amount = (parseFloat(items[index].quantity) || 0) * (parseFloat(items[index].rate) || 0);
+    }
+    setPoData({ ...poData, items });
+  };
+
+  // Show extracted data for review
+  if (extractedData && editing) {
+    return (
+      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto">
+        <div className="bg-white rounded-lg max-w-4xl w-full p-6 my-8 max-h-[90vh] overflow-y-auto">
+          <div className="flex justify-between items-center mb-4">
+            <h3 className="text-xl font-bold font-manrope">Review Extracted PO Data</h3>
+            <div className="text-sm text-slate-600">
+              Confidence: {((extractedData.extraction_confidence || 0) * 100).toFixed(0)}%
+            </div>
+          </div>
+
+          <div className="space-y-6">
+            {/* Basic Info */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Buyer Name *</label>
+                <input
+                  type="text"
+                  value={poData.buyer_name || ''}
+                  onChange={(e) => updatePoField('buyer_name', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">PO Number *</label>
+                <input
+                  type="text"
+                  value={poData.po_number || ''}
+                  onChange={(e) => updatePoField('po_number', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Expected Dispatch Date</label>
+                <input
+                  type="date"
+                  value={poData.expected_dispatch_date?.split('T')[0] || ''}
+                  onChange={(e) => updatePoField('expected_dispatch_date', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Payment Terms</label>
+                <input
+                  type="text"
+                  value={poData.payment_terms || ''}
+                  onChange={(e) => updatePoField('payment_terms', e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                  placeholder="e.g., Net 30, Advance"
+                />
+              </div>
+            </div>
+
+            {/* Items */}
+            <div>
+              <h4 className="font-medium mb-3">Items</h4>
+              <div className="space-y-3">
+                {poData.items?.map((item, index) => (
+                  <div key={index} className="grid grid-cols-5 gap-2 p-3 bg-slate-50 rounded border border-slate-200">
+                    <div className="col-span-2">
+                      <label className="block text-xs text-slate-600 mb-1">Item Name</label>
+                      <input
+                        type="text"
+                        value={item.item_name || ''}
+                        onChange={(e) => updateItem(index, 'item_name', e.target.value)}
+                        className="w-full px-2 py-1 text-sm border border-slate-300 rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-600 mb-1">Quantity</label>
+                      <input
+                        type="number"
+                        value={item.quantity || ''}
+                        onChange={(e) => updateItem(index, 'quantity', e.target.value)}
+                        className="w-full px-2 py-1 text-sm border border-slate-300 rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-600 mb-1">Rate</label>
+                      <input
+                        type="number"
+                        value={item.rate || ''}
+                        onChange={(e) => updateItem(index, 'rate', e.target.value)}
+                        className="w-full px-2 py-1 text-sm border border-slate-300 rounded"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-slate-600 mb-1">Amount</label>
+                      <input
+                        type="number"
+                        value={item.amount || ''}
+                        readOnly
+                        className="w-full px-2 py-1 text-sm border border-slate-300 rounded bg-slate-100"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Total */}
+            <div className="border-t pt-4">
+              <div className="flex justify-between items-center text-lg font-semibold">
+                <span>Total Amount:</span>
+                <span>₹ {poData.total_amount?.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 pt-4 border-t">
+              <Button onClick={handleSaveEdits} className="flex-1">
+                <CheckCircle className="w-4 h-4 mr-2" />
+                Confirm & Save PO
+              </Button>
+              <Button variant="outline" onClick={onClose}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show success summary after extraction (non-edit mode)
+  if (extractedData && !editing) {
+    return (
+      <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+        <div className="bg-white rounded-lg max-w-2xl w-full p-6">
+          <div className="text-center space-y-4">
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto">
+              <CheckCircle className="w-10 h-10 text-green-600" />
+            </div>
+            <h3 className="text-2xl font-bold font-manrope">PO Extracted Successfully!</h3>
+            <div className="bg-slate-50 rounded-lg p-4 space-y-2 text-left">
+              <div className="flex justify-between">
+                <span className="text-slate-600">Buyer:</span>
+                <span className="font-medium">{extractedData.buyer_name}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">PO Number:</span>
+                <span className="font-medium">{extractedData.po_number}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">Items:</span>
+                <span className="font-medium">{extractedData.items?.length || 0}</span>
+              </div>
+              <div className="flex justify-between border-t pt-2">
+                <span className="text-slate-600">Total Amount:</span>
+                <span className="font-bold text-lg">₹ {extractedData.total_amount?.toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+            <Button onClick={() => { onSuccess(); onClose(); }} className="w-full">
+              Continue
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Upload form
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg max-w-md w-full p-6">
@@ -794,10 +998,23 @@ const POUploadModal = ({ onClose, onSuccess }) => {
               className="w-full px-3 py-2 border border-slate-300 rounded-md"
               required
             />
+            <p className="text-xs text-slate-500 mt-2">
+              Upload a purchase order document. Our AI will extract all the details for you.
+            </p>
           </div>
           <div className="flex gap-3">
             <Button type="submit" disabled={uploading} className="flex-1">
-              {uploading ? 'Uploading...' : 'Upload'}
+              {uploading ? (
+                <>
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                  Extracting Data...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-4 h-4 mr-2" />
+                  Upload & Extract
+                </>
+              )}
             </Button>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
           </div>
