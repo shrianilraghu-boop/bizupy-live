@@ -84,14 +84,21 @@ class PurchaseOrderResponse(BaseModel):
     po_number: str
     items: List[Dict[str, Any]]
     total_amount: float
-    expected_dispatch_date: str
+    expected_dispatch_date: Optional[str] = None
     payment_terms: Optional[str] = None
     buyer_address: Optional[str] = None
     buyer_contact: Optional[str] = None
+    buyer_email: Optional[str] = None
+    buyer_gstin: Optional[str] = None
+    seller_name: Optional[str] = None
+    seller_address: Optional[str] = None
+    seller_gstin: Optional[str] = None
+    po_date: Optional[str] = None
     notes: Optional[str] = None
     raw_file_path: Optional[str] = None
     extraction_confidence: float = 0.0
     created_at: str
+    updated_at: Optional[str] = None
 
 class OMCCreate(BaseModel):
     """OMC Record Creation"""
