@@ -118,6 +118,14 @@ const OMC = () => {
 
   return (
     <div data-testid="omc-page" className="space-y-4 md:space-y-6 animate-fade-in">
+      {/* Upgrade Modal */}
+      <UpgradeModal
+        isOpen={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
+        feature={upgradeFeature}
+        currentPlan={0}
+      />
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
