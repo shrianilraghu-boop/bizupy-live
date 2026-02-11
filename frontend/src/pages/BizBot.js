@@ -53,6 +53,11 @@ const BizBot = () => {
       
       setMessages(formattedMessages);
     } catch (error) {
+      // Check if access denied (403)
+      if (error.response?.status === 403) {
+        setAccessDenied(true);
+        setShowUpgradeModal(true);
+      }
       console.error('Failed to load chat history:', error);
     } finally {
       setLoadingHistory(false);
