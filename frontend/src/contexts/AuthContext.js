@@ -16,12 +16,22 @@ export const AuthProvider = ({ children }) => {
 
   const fetchUser = async () => {
     try {
+      const token = localStorage.getItem('session_token');
+      if (!token) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+      
       const response = await axios.get(`${API}/auth/me`, {
-        withCredentials: true
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
       });
       setUser(response.data);
     } catch (error) {
-      // User not authenticated
+      // User not authenticated or token invalid
+      localStorage.removeItem('session_token');
       setUser(null);
     } finally {
       setLoading(false);
@@ -30,12 +40,18 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
-      await axios.post(`${API}/auth/logout`, {}, {
-        withCredentials: true
-      });
+      const token = localStorage.getItem('session_token');
+      if (token) {
+        await axios.post(`${API}/auth/logout`, {}, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+      }
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
+      localStorage.removeItem('session_token');
       setUser(null);
     }
   };
@@ -55,7 +71,34 @@ export const useAuth = () => {
   return context;
 };
 
+// Create axios instance with interceptor for auth token
 export const api = axios.create({
   baseURL: API,
-  withCredentials: true
 });
+
+// Add request interceptor to include token from localStorage
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('session_token');
+    if (token) {
+      config.headers['Authorization'] = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Add response interceptor to handle 401 errors
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      // Token expired or invalid
+      localStorage.removeItem('session_token');
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
+);
