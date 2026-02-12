@@ -44,14 +44,18 @@ export default function LoginPage() {
 
     try {
       console.log('Attempting login...', formData.username);
-      const response = await axios.post(`${API}/auth/login`, formData, {
-        withCredentials: true
-      });
+      const response = await axios.post(`${API}/auth/login`, formData);
+      // Removed withCredentials: true to avoid CORS issues
 
       console.log('Login response:', response.data);
 
       // Check if response has user data
       if (response.data && response.data.user) {
+        // Store session token in localStorage
+        if (response.data.session_token) {
+          localStorage.setItem('session_token', response.data.session_token);
+        }
+        
         // Direct login after password verification
         setUser(response.data.user);
         toast.success('Login successful!');
